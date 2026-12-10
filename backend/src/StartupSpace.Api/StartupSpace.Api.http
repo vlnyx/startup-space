@@ -1,0 +1,6 @@
+@StartupSpace.Api_HostAddress = http://localhost:5029
+
+GET {{StartupSpace.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

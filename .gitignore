@@ -1,0 +1,21 @@
+# Environment
+.env
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+backend/src/StartupSpace.Api/uploads/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/dev-dist/
+*.log
+
+# OS / IDE
+.DS_Store
+Thumbs.db

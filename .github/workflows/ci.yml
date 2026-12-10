@@ -1,0 +1,45 @@
+name: Cross-Platform CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-matrix:
+    name: .NET Build & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Restore
+        working-directory: backend
+        run: dotnet restore StartupSpace.sln
+      - name: Build
+        working-directory: backend
+        run: dotnet build StartupSpace.sln --configuration Release --no-restore
+      - name: Test
+        working-directory: backend
+        run: dotnet test StartupSpace.sln --configuration Release --no-build --verbosity normal
+
+  frontend-build:
+    name: React PWA Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        run: npm ci
+      - working-directory: frontend
+        run: npm run build
