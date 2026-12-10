@@ -31,6 +31,13 @@ public sealed class WorkspacesController(
         return Ok(workspace);
     }
 
+    [HttpGet("{id:guid}/overview")]
+    public async Task<ActionResult<WorkspaceOverviewDto>> GetOverview(Guid id, CancellationToken cancellationToken)
+    {
+        var overview = await workspaceService.GetWorkspaceOverviewAsync(id, GetCurrentUserId(), cancellationToken);
+        return Ok(overview);
+    }
+
     [HttpPost]
     public async Task<ActionResult<WorkspaceDto>> Create(
         [FromBody] CreateWorkspaceRequest request,

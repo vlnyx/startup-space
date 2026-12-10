@@ -9,6 +9,8 @@ import { AppShell } from "@/components/layout/AppShell";
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { OverviewPage } from "@/pages/OverviewPage";
+import { TasksPage } from "@/pages/TasksPage";
+import { RoadmapPage } from "@/pages/RoadmapPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,12 +25,15 @@ let initialRefreshPromise: Promise<AuthResponse> | null = null;
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { accessToken, isInitialized } = useAuthStore();
+
   if (!isInitialized) {
     return <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Завантаження...</div>;
   }
+
   if (!accessToken) {
     return <Navigate to="/login" replace />;
   }
+
   return <>{children}</>;
 }
 
@@ -36,7 +41,7 @@ function StagePlaceholder({ title }: { title: string }) {
   return (
     <div className="rounded-xl border bg-card p-6">
       <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Модуль буде підключено на наступних етапах розробки.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Модуль буде підключено на наступному етапі розробки.</p>
     </div>
   );
 }
@@ -74,8 +79,8 @@ export default function App() {
             }
           >
             <Route path="w/:workspaceId/overview" element={<OverviewPage />} />
-            <Route path="w/:workspaceId/tasks" element={<StagePlaceholder title="Tasks" />} />
-            <Route path="w/:workspaceId/roadmap" element={<StagePlaceholder title="Roadmap" />} />
+            <Route path="w/:workspaceId/tasks" element={<TasksPage />} />
+            <Route path="w/:workspaceId/roadmap" element={<RoadmapPage />} />
             <Route path="w/:workspaceId/canvas" element={<StagePlaceholder title="Lean Canvas" />} />
             <Route path="w/:workspaceId/docs" element={<StagePlaceholder title="Docs" />} />
           </Route>

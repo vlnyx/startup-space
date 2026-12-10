@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using StartupSpace.Application.Common.Exceptions;
 using StartupSpace.Application.Common.Interfaces;
+using StartupSpace.Application.Milestones;
+using StartupSpace.Application.Tasks;
 using StartupSpace.Domain.Entities;
 using StartupSpace.Domain.Enums;
 
@@ -45,7 +47,7 @@ public sealed class WorkspaceService(
         var workspace = await db.Workspaces
             .AsNoTracking()
             .Include(w => w.Members)
-                .ThenInclude(m => m.User)
+            .ThenInclude(m => m.User)
             .FirstAsync(w => w.Id == workspaceId, cancellationToken);
 
         var members = workspace.Members
@@ -73,6 +75,108 @@ public sealed class WorkspaceService(
             currentMember.Role,
             workspace.CreatedAtUtc,
             members);
+    }
+
+    public async Task<WorkspaceOverviewDto> GetWorkspaceOverviewAsync(
+        Guid workspaceId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        await accessService.EnsureMemberAsync(workspaceId, userId, null, cancellationToken);
+
+        var stage = await db.Workspaces
+            .AsNoTracking()
+            .Where(w => w.Id == workspaceId)
+            .Select(w => w.Stage)
+            .FirstAsync(cancellationToken);
+
+        var nearestMilestoneRaw = await db.Milestones
+            .AsNoTracking()
+            .Where(m => m.WorkspaceId == workspaceId && m.Status != MilestoneStatus.Completed)
+            .OrderBy(m => m.Status == MilestoneStatus.Active ? 0 : 1)
+            .ThenBy(m => m.DueDateUtc)
+            .Select(m => new
+            {
+                m.Id,
+                m.WorkspaceId,
+                m.Title,
+                m.Description,
+                m.DueDateUtc,
+                m.Status,
+                TotalTasks = m.Tasks.Count,
+                DoneTasks = m.Tasks.Count(t => t.Status == WorkTaskStatus.Done)
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        MilestoneDto? nearestMilestone = nearestMilestoneRaw is null
+            ? null
+            : new MilestoneDto(
+                nearestMilestoneRaw.Id,
+                nearestMilestoneRaw.WorkspaceId,
+                nearestMilestoneRaw.Title,
+                nearestMilestoneRaw.Description,
+                nearestMilestoneRaw.DueDateUtc,
+                nearestMilestoneRaw.Status,
+                nearestMilestoneRaw.TotalTasks,
+                nearestMilestoneRaw.DoneTasks,
+                MilestoneService.CalculateProgressPercent(nearestMilestoneRaw.TotalTasks, nearestMilestoneRaw.DoneTasks));
+
+        var totalTasks = await db.Tasks
+            .AsNoTracking()
+            .CountAsync(t => t.WorkspaceId == workspaceId, cancellationToken);
+
+        var doneTasks = await db.Tasks
+            .AsNoTracking()
+            .CountAsync(t => t.WorkspaceId == workspaceId && t.Status == WorkTaskStatus.Done, cancellationToken);
+
+        var myTasks = await db.Tasks
+            .AsNoTracking()
+            .Where(t => t.WorkspaceId == workspaceId && t.AssigneeId == userId && t.Status != WorkTaskStatus.Done)
+            .OrderByDescending(t => t.Priority)
+            .ThenBy(t => t.DueDateUtc ?? DateTime.MaxValue)
+            .ThenBy(t => t.Position)
+            .Take(5)
+            .Select(t => new TaskDto(
+                t.Id,
+                t.WorkspaceId,
+                t.MilestoneId,
+                t.Milestone != null ? t.Milestone.Title : null,
+                t.AssigneeId,
+                t.Assignee != null ? t.Assignee.FullName : null,
+                t.Assignee != null ? t.Assignee.AvatarPath : null,
+                t.Title,
+                t.DescriptionMarkdown,
+                t.Status,
+                t.Priority,
+                t.Position,
+                t.DueDateUtc,
+                t.Tags,
+                t.Comments.Count,
+                t.CreatedAtUtc))
+            .ToListAsync(cancellationToken);
+
+        var recentActivities = await db.ActivityLogs
+            .AsNoTracking()
+            .Where(a => a.WorkspaceId == workspaceId)
+            .OrderByDescending(a => a.CreatedAtUtc)
+            .Take(10)
+            .Select(a => new ActivityLogDto(
+                a.Id,
+                a.UserId,
+                a.User.FullName,
+                a.ActionType,
+                a.EntityTitle,
+                a.CreatedAtUtc))
+            .ToListAsync(cancellationToken);
+
+        return new WorkspaceOverviewDto(
+            stage,
+            nearestMilestone,
+            totalTasks,
+            doneTasks,
+            MilestoneService.CalculateProgressPercent(totalTasks, doneTasks),
+            myTasks,
+            recentActivities);
     }
 
     public async Task<WorkspaceDto> CreateWorkspaceAsync(
@@ -152,6 +256,7 @@ public sealed class WorkspaceService(
         }
 
         await db.SaveChangesAsync(cancellationToken);
+
         return MapWorkspace(workspace, member.Role);
     }
 
@@ -176,6 +281,7 @@ public sealed class WorkspaceService(
         CancellationToken cancellationToken = default)
     {
         var normalizedCode = inviteCode.Trim().ToUpperInvariant();
+
         var workspace = await db.Workspaces
             .Include(w => w.Members)
             .FirstOrDefaultAsync(w => w.InviteCode == normalizedCode, cancellationToken)
@@ -231,8 +337,8 @@ public sealed class WorkspaceService(
             {
                 chars[i] = alphabet[RandomNumberGenerator.GetInt32(alphabet.Length)];
             }
-            var code = new string(chars);
 
+            var code = new string(chars);
             var exists = await db.Workspaces.AnyAsync(w => w.InviteCode == code, cancellationToken);
             if (!exists)
             {

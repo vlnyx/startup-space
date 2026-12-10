@@ -22,7 +22,7 @@ import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/authStore";
 import { useWorkspaceStore } from "@/stores/workspaceStore";
 import { useTheme } from "@/hooks/useTheme";
-import type { WorkspaceDto, WorkspaceStage } from "@/types/models";
+import type { TaskDto, WorkspaceDto, WorkspaceStage } from "@/types/models";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -93,6 +93,15 @@ export function AppShell() {
   const currentWorkspace =
     workspaces.find((w) => w.id === (workspaceId ?? activeWorkspaceId)) ?? workspaces[0];
 
+  const { data: workspaceTasks = [] } = useQuery({
+    queryKey: ["tasks", currentWorkspace?.id],
+    enabled: Boolean(currentWorkspace?.id && searchOpen),
+    queryFn: async () => {
+      const { data } = await api.get<TaskDto[]>(`/workspaces/${currentWorkspace!.id}/tasks`);
+      return data;
+    },
+  });
+
   useEffect(() => {
     if (currentWorkspace && currentWorkspace.id !== activeWorkspaceId) {
       setActiveWorkspaceId(currentWorkspace.id);
@@ -119,6 +128,19 @@ export function AppShell() {
     if (!q) return NAV_ITEMS;
     return NAV_ITEMS.filter((item) => item.label.toLowerCase().includes(q));
   }, [currentWorkspace, searchQuery]);
+
+  const filteredTasks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || !currentWorkspace) return [];
+    return workspaceTasks
+      .filter(
+        (t) =>
+          t.title.toLowerCase().includes(q) ||
+          t.tags.some((tag) => tag.toLowerCase().includes(q)) ||
+          (t.milestoneTitle && t.milestoneTitle.toLowerCase().includes(q))
+      )
+      .slice(0, 5);
+  }, [workspaceTasks, searchQuery, currentWorkspace]);
 
   const filteredWorkspaces = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -188,6 +210,10 @@ export function AppShell() {
       navigate(`/w/${currentWorkspace.id}/${filteredNavItems[0].slug}`);
       setSearchOpen(false);
       setSearchQuery("");
+    } else if (filteredTasks.length > 0 && currentWorkspace) {
+      navigate(`/w/${currentWorkspace.id}/tasks`);
+      setSearchOpen(false);
+      setSearchQuery("");
     } else if (filteredWorkspaces.length > 0) {
       const target = filteredWorkspaces[0];
       setActiveWorkspaceId(target.id);
@@ -201,7 +227,7 @@ export function AppShell() {
     <div className="flex h-full w-[240px] flex-col bg-sidebar text-sidebar-foreground">
       <div className="p-3">
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-md border border-input bg-background px-2.5 py-2 text-left text-sm font-normal shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground">
+          <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-md border border-input bg-background px-2.5 py-2 text-left text-sm hover:bg-accent">
             <div className="flex items-center gap-2.5 min-w-0">
               <Avatar className="h-7 w-7 rounded-md shrink-0">
                 {currentWorkspace?.avatarPath && (
@@ -216,7 +242,7 @@ export function AppShell() {
                   {currentWorkspace ? currentWorkspace.name : "Оберіть стартап"}
                 </div>
                 <div className="mt-1 text-[11px] text-muted-foreground">
-                  {currentWorkspace ? `${currentWorkspace.stage} · ${currentWorkspace.currentUserRole}` : "Немає проєктів"}
+                  {currentWorkspace ? `${currentWorkspace.stage} • ${currentWorkspace.currentUserRole}` : "Немає проєктів"}
                 </div>
               </div>
             </div>
@@ -277,7 +303,7 @@ export function AppShell() {
 
       <Separator />
 
-      <nav className="flex-1 space-y-1 p-3">
+      <nav className="flex-1 space-y-1 overflow-y-auto p-3">
         {currentWorkspace ? (
           NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -333,7 +359,7 @@ export function AppShell() {
   );
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="flex h-screen overflow-hidden bg-background text-foreground">
       <aside className="hidden md:flex md:w-[240px] md:shrink-0 md:border-r">
         <SidebarContent />
       </aside>
@@ -345,8 +371,8 @@ export function AppShell() {
         </SheetContent>
       </Sheet>
 
-      <div className="flex flex-1 flex-col min-w-0">
-        <header className="flex h-12 items-center justify-between border-b px-4 md:hidden">
+      <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
+        <header className="flex h-12 shrink-0 items-center justify-between border-b px-4 md:hidden">
           <Button variant="ghost" size="icon" onClick={() => setMobileOpen(true)}>
             <Menu className="h-5 w-5" />
           </Button>
@@ -365,7 +391,7 @@ export function AppShell() {
           </Button>
         </header>
 
-        <main className="flex-1 p-4 md:p-6">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6">
           {!isLoading && workspaces.length === 0 ? (
             <div className="mx-auto mt-16 max-w-md rounded-xl border bg-card p-6 text-center space-y-4">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -394,17 +420,16 @@ export function AppShell() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Швидкий перехід</DialogTitle>
-            <DialogDescription>Пошук за розділами та стартапами (Enter — відкрити перший результат)</DialogDescription>
+            <DialogDescription>Пошук за розділами, задачами та стартапами</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <Input
               autoFocus
-              placeholder="Введіть назву розділу або стартапу..."
+              placeholder="Введіть назву розділу, задачі або стартапу..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={handleSearchKeyDown}
             />
-
             <div className="max-h-64 overflow-y-auto space-y-3">
               {filteredNavItems.length > 0 && currentWorkspace && (
                 <div className="space-y-1">
@@ -420,13 +445,39 @@ export function AppShell() {
                           setSearchOpen(false);
                           setSearchQuery("");
                         }}
-                        className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-accent hover:text-accent-foreground text-left"
+                        className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
                       >
                         <Icon className="h-4 w-4 text-muted-foreground" />
                         <span>{item.label}</span>
                       </button>
                     );
                   })}
+                </div>
+              )}
+
+              {filteredTasks.length > 0 && currentWorkspace && (
+                <div className="space-y-1">
+                  <div className="px-2 text-xs font-medium text-muted-foreground">Задачі</div>
+                  {filteredTasks.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        navigate(`/w/${currentWorkspace.id}/tasks`);
+                        setSearchOpen(false);
+                        setSearchQuery("");
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <CheckSquare className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <span className="truncate">{t.title}</span>
+                      </span>
+                      <Badge variant="outline" className="text-[10px] shrink-0">
+                        {t.status}
+                      </Badge>
+                    </button>
+                  ))}
                 </div>
               )}
 
@@ -443,7 +494,7 @@ export function AppShell() {
                         setSearchOpen(false);
                         setSearchQuery("");
                       }}
-                      className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-sm hover:bg-accent hover:text-accent-foreground text-left"
+                      className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
                     >
                       <span className="flex items-center gap-2.5 truncate">
                         <Rocket className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -457,9 +508,11 @@ export function AppShell() {
                 </div>
               )}
 
-              {filteredNavItems.length === 0 && filteredWorkspaces.length === 0 && (
-                <p className="py-6 text-center text-sm text-muted-foreground">Нічого не знайдено.</p>
-              )}
+              {filteredNavItems.length === 0 &&
+                filteredTasks.length === 0 &&
+                filteredWorkspaces.length === 0 && (
+                  <p className="py-6 text-center text-sm text-muted-foreground">Нічого не знайдено.</p>
+                )}
             </div>
           </div>
         </DialogContent>
@@ -491,7 +544,7 @@ export function AppShell() {
             <div className="space-y-1">
               <Label>Стадія розвитку</Label>
               <Select value={newStage} onValueChange={(v) => setNewStage(v as WorkspaceStage)}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

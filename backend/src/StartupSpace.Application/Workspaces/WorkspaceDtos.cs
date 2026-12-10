@@ -1,3 +1,5 @@
+using StartupSpace.Application.Milestones;
+using StartupSpace.Application.Tasks;
 using StartupSpace.Domain.Enums;
 
 namespace StartupSpace.Application.Workspaces;
@@ -49,3 +51,20 @@ public sealed record WorkspaceDetailsDto(
     WorkspaceRole CurrentUserRole,
     DateTime CreatedAtUtc,
     IReadOnlyList<WorkspaceMemberDto> Members);
+
+public sealed record ActivityLogDto(
+    Guid Id,
+    Guid UserId,
+    string UserFullName,
+    string ActionType,
+    string EntityTitle,
+    DateTime CreatedAtUtc);
+
+public sealed record WorkspaceOverviewDto(
+    WorkspaceStage Stage,
+    MilestoneDto? NearestActiveMilestone,
+    int TotalTasks,
+    int DoneTasks,
+    int OverallProgressPercent,
+    IReadOnlyList<TaskDto> MyTasks,
+    IReadOnlyList<ActivityLogDto> RecentActivities);

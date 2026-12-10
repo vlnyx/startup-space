@@ -11,6 +11,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<WorkspaceMember> WorkspaceMembers => Set<WorkspaceMember>();
+    public DbSet<Milestone> Milestones => Set<Milestone>();
+    public DbSet<TaskItem> Tasks => Set<TaskItem>();
+    public DbSet<TaskComment> TaskComments => Set<TaskComment>();
+    public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,7 +48,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasKey(w => w.Id);
             entity.HasIndex(w => w.InviteCode).IsUnique();
             entity.HasIndex(w => w.PublicShareToken).IsUnique();
-
             entity.Property(w => w.Name).HasMaxLength(120).IsRequired();
             entity.Property(w => w.Tagline).HasMaxLength(250);
             entity.Property(w => w.InviteCode).HasMaxLength(32).IsRequired();
@@ -70,6 +73,80 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasOne(wm => wm.User)
                 .WithMany(u => u.WorkspaceMemberships)
                 .HasForeignKey(wm => wm.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Milestone>(entity =>
+        {
+            entity.HasKey(m => m.Id);
+            entity.HasIndex(m => new { m.WorkspaceId, m.DueDateUtc });
+            entity.Property(m => m.Title).HasMaxLength(160).IsRequired();
+            entity.Property(m => m.Description).HasMaxLength(2000);
+            entity.Property(m => m.Status).HasConversion<string>().HasMaxLength(32);
+
+            entity.HasOne(m => m.Workspace)
+                .WithMany()
+                .HasForeignKey(m => m.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TaskItem>(entity =>
+        {
+            entity.HasKey(t => t.Id);
+            entity.HasIndex(t => new { t.WorkspaceId, t.Status, t.Position });
+            entity.Property(t => t.Title).HasMaxLength(200).IsRequired();
+            entity.Property(t => t.DescriptionMarkdown).HasMaxLength(10000);
+            entity.Property(t => t.Status).HasConversion<string>().HasMaxLength(32);
+            entity.Property(t => t.Priority).HasConversion<string>().HasMaxLength(32);
+
+            entity.HasOne(t => t.Workspace)
+                .WithMany()
+                .HasForeignKey(t => t.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(t => t.Milestone)
+                .WithMany(m => m.Tasks)
+                .HasForeignKey(t => t.MilestoneId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(t => t.Assignee)
+                .WithMany()
+                .HasForeignKey(t => t.AssigneeId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<TaskComment>(entity =>
+        {
+            entity.HasKey(c => c.Id);
+            entity.HasIndex(c => new { c.TaskId, c.CreatedAtUtc });
+            entity.Property(c => c.Content).HasMaxLength(4000).IsRequired();
+
+            entity.HasOne(c => c.Task)
+                .WithMany(t => t.Comments)
+                .HasForeignKey(c => c.TaskId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(c => c.Author)
+                .WithMany()
+                .HasForeignKey(c => c.AuthorId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ActivityLog>(entity =>
+        {
+            entity.HasKey(a => a.Id);
+            entity.HasIndex(a => new { a.WorkspaceId, a.CreatedAtUtc });
+            entity.Property(a => a.ActionType).HasMaxLength(64).IsRequired();
+            entity.Property(a => a.EntityTitle).HasMaxLength(250).IsRequired();
+
+            entity.HasOne(a => a.Workspace)
+                .WithMany()
+                .HasForeignKey(a => a.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(a => a.User)
+                .WithMany()
+                .HasForeignKey(a => a.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

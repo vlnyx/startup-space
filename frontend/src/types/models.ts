@@ -1,5 +1,8 @@
 export type WorkspaceStage = "Idea" | "Validation" | "Mvp" | "Launch" | "Growth";
 export type WorkspaceRole = "Founder" | "Member" | "Mentor";
+export type MilestoneStatus = "Planned" | "Active" | "Completed";
+export type WorkTaskStatus = "Backlog" | "Todo" | "InProgress" | "Review" | "Done";
+export type TaskPriority = "Low" | "Medium" | "High" | "Urgent";
 
 export interface UserDto {
   id: string;
@@ -53,4 +56,64 @@ export interface WorkspaceDetailsDto {
   currentUserRole: WorkspaceRole;
   createdAtUtc: string;
   members: WorkspaceMemberDto[];
+}
+
+export interface MilestoneDto {
+  id: string;
+  workspaceId: string;
+  title: string;
+  description: string;
+  dueDateUtc: string;
+  status: MilestoneStatus;
+  totalTasks: number;
+  doneTasks: number;
+  progressPercent: number;
+}
+
+export interface TaskDto {
+  id: string;
+  workspaceId: string;
+  milestoneId: string | null;
+  milestoneTitle: string | null;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  assigneeAvatarPath: string | null;
+  title: string;
+  descriptionMarkdown: string;
+  status: WorkTaskStatus;
+  priority: TaskPriority;
+  position: number;
+  dueDateUtc: string | null;
+  tags: string[];
+  commentsCount: number;
+  createdAtUtc: string;
+}
+
+export interface TaskCommentDto {
+  id: string;
+  taskId: string;
+  authorId: string;
+  authorName: string;
+  authorAvatarPath: string | null;
+  createdAtUtc: string;
+  content: string;
+}
+
+export interface ActivityLogDto {
+  id: string;
+  userId: string;
+  userFullName: string;
+  actionType: string;
+  entityTitle: string;
+  createdAtUtc: string;
+}
+
+export interface WorkspaceOverviewDto {
+  stage: WorkspaceStage;
+  nearestActiveMilestone: MilestoneDto | null;
+  totalTasks: number;
+  doneTasks: number;
+  overallProgressPercent: number;
+  myTasks: TaskDto[];
+  recentActivities: ActivityLogDto[];
 }

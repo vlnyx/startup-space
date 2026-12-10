@@ -9,6 +9,9 @@ public interface IAppDbContext
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<Workspace> Workspaces { get; }
     DbSet<WorkspaceMember> WorkspaceMembers { get; }
-
+    DbSet<Milestone> Milestones { get; }
+    DbSet<TaskItem> Tasks { get; }
+    DbSet<TaskComment> TaskComments { get; }
+    DbSet<ActivityLog> ActivityLogs { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
