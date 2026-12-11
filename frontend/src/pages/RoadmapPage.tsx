@@ -5,6 +5,7 @@ import { Calendar, Flag, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { formatLocalDate, toDateInputValue, toUtcIsoFromDateInput } from "@/lib/date";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import type { MilestoneDto, MilestoneStatus, WorkspaceDetailsDto } from "@/types/models";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ const STATUS_VARIANTS: Record<MilestoneStatus, "secondary" | "default" | "outlin
 export function RoadmapPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
   const queryClient = useQueryClient();
+  const isOnline = useOnlineStatus();
 
   const { data: workspace } = useQuery({
     queryKey: ["workspace", workspaceId],
@@ -57,7 +59,9 @@ export function RoadmapPage() {
     },
   });
 
-  const canEdit = workspace?.currentUserRole === "Founder" || workspace?.currentUserRole === "Member";
+  const canEdit =
+    isOnline &&
+    (workspace?.currentUserRole === "Founder" || workspace?.currentUserRole === "Member");
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<MilestoneDto | null>(null);
@@ -134,11 +138,12 @@ export function RoadmapPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Roadmap & Milestones</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Roadmap &amp; Milestones</h1>
           <p className="text-sm text-muted-foreground">
             Ключові етапи запуску продукту та автоматичний прогрес за задачами
           </p>
         </div>
+
         {canEdit && (
           <Button onClick={openCreate}>
             <Plus className="mr-2 h-4 w-4" />
@@ -158,7 +163,7 @@ export function RoadmapPage() {
             <Flag className="mb-3 h-8 w-8 text-muted-foreground" />
             <h3 className="text-base font-semibold">Дорожня карта ще порожня</h3>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Додайте перший Milestone (наприклад, «Прототип Figma» або «Закрита бета») і прив’яжіть до нього задачі.
+              Додайте перший Milestone (наприклад, «Прототип Figma» або «Закрита бета») і прив&apos;яжіть до нього задачі.
             </p>
             {canEdit && (
               <Button className="mt-4" onClick={openCreate}>
@@ -181,6 +186,7 @@ export function RoadmapPage() {
                     </div>
                     {m.description && <CardDescription>{m.description}</CardDescription>}
                   </div>
+
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs text-muted-foreground">
                       <Calendar className="h-3.5 w-3.5" />
@@ -271,7 +277,10 @@ export function RoadmapPage() {
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
               Скасувати
             </Button>
-            <Button onClick={() => saveMutation.mutate()} disabled={!title.trim() || !dueDate || saveMutation.isPending}>
+            <Button
+              onClick={() => saveMutation.mutate()}
+              disabled={!canEdit || !title.trim() || !dueDate || saveMutation.isPending}
+            >
               {editing ? "Зберегти" : "Створити"}
             </Button>
           </DialogFooter>

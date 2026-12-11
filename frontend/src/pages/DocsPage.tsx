@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -7,6 +7,7 @@ import { Eye, FileText, Pencil, Plus, Printer, Save, Trash2 } from "lucide-react
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { formatLocalDateTime } from "@/lib/date";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import type { DocumentDto, WorkspaceDetailsDto } from "@/types/models";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,7 +30,9 @@ const DEFAULT_TEMPLATE = `# Назва документа
 
 export function DocsPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const isOnline = useOnlineStatus();
 
   const { data: workspace } = useQuery({
     queryKey: ["workspace", workspaceId],
@@ -50,7 +53,8 @@ export function DocsPage() {
   });
 
   const canEdit =
-    workspace?.currentUserRole === "Founder" || workspace?.currentUserRole === "Member";
+    isOnline &&
+    (workspace?.currentUserRole === "Founder" || workspace?.currentUserRole === "Member");
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -58,7 +62,20 @@ export function DocsPage() {
   const [activeTab, setActiveTab] = useState<"edit" | "preview">("preview");
   const syncedDocIdRef = useRef<string | null>(null);
 
-  const activeDoc = documents.find((d) => d.id === selectedId) ?? documents[0] ?? null;
+  const activeDoc =
+    documents.find((d) => d.id === selectedId) ?? documents[0] ?? null;
+
+  useEffect(() => {
+    const docId = searchParams.get("docId");
+    if (docId && documents.some((d) => d.id === docId)) {
+      syncedDocIdRef.current = null;
+      setSelectedId(docId);
+      setActiveTab("preview");
+      const next = new URLSearchParams(searchParams);
+      next.delete("docId");
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams, documents]);
 
   useEffect(() => {
     if (!activeDoc) {
@@ -128,8 +145,8 @@ export function DocsPage() {
         syncedDocIdRef.current = updated.id;
         setTitle(updated.title);
         setContentMarkdown(updated.contentMarkdown);
+        setActiveTab("preview");
       }
-      setActiveTab("preview");
       queryClient.invalidateQueries({ queryKey: ["docs", workspaceId] });
       queryClient.invalidateQueries({ queryKey: ["overview", workspaceId] });
       toast.success("Документ збережено");
@@ -180,6 +197,7 @@ export function DocsPage() {
             База знань стартапу: інтерв&apos;ю з користувачами, нотатки, специфікації та пітч-матеріали
           </p>
         </div>
+
         {canEdit && (
           <Button
             size="sm"
@@ -213,7 +231,6 @@ export function DocsPage() {
         </div>
       ) : (
         <div className="print-reset grid min-h-0 flex-1 grid-cols-1 gap-4 md:grid-cols-[260px_1fr]">
-          {/* Лівий список документів */}
           <div className="no-print flex flex-col gap-1.5 overflow-y-auto rounded-xl border bg-card p-2.5">
             <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
               Документи ({documents.length})
@@ -244,10 +261,8 @@ export function DocsPage() {
             })}
           </div>
 
-          {/* Правий редактор / перегляд */}
           {activeDoc && (
             <div className="print-reset flex min-h-0 flex-col rounded-xl border bg-card p-4">
-              {/* Заголовок тільки для друку */}
               <div className="hidden print:block mb-4 border-b pb-2">
                 <h1 className="text-2xl font-bold">{title}</h1>
                 <p className="text-xs text-muted-foreground">
@@ -263,7 +278,6 @@ export function DocsPage() {
                   placeholder="Назва документа..."
                   className="h-9 max-w-md font-semibold"
                 />
-
                 <div className="flex items-center gap-2">
                   <Button
                     type="button"
@@ -275,7 +289,6 @@ export function DocsPage() {
                     <Printer className="mr-1.5 h-3.5 w-3.5" />
                     Друк
                   </Button>
-
                   {canEdit && (
                     <>
                       <Button

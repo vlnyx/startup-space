@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { formatLocalDate, formatLocalDateTime } from "@/lib/date";
 import { useWorkspaceStore } from "@/stores/workspaceStore";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import type {
   ShareSettingsDto,
   WorkspaceDetailsDto,
@@ -64,6 +65,7 @@ export function OverviewPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const setActiveWorkspaceId = useWorkspaceStore((s) => s.setActiveWorkspaceId);
+  const isOnline = useOnlineStatus();
 
   const { data: workspace } = useQuery({
     queryKey: ["workspace", workspaceId],
@@ -164,7 +166,7 @@ export function OverviewPage() {
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !workspaceId) return;
+    if (!file || !workspaceId || !isOnline) return;
 
     const formData = new FormData();
     formData.append("file", file);
@@ -181,7 +183,7 @@ export function OverviewPage() {
 
   if (!workspace) return null;
 
-  const isFounder = workspace.currentUserRole === "Founder";
+  const isFounder = isOnline && workspace.currentUserRole === "Founder";
   const fullShareUrl = `${window.location.origin}/share/${workspace.publicShareToken}`;
 
   return (
@@ -211,6 +213,7 @@ export function OverviewPage() {
               Поділитися проєктом
             </Button>
           )}
+
           <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-1.5">
             <span className="text-xs text-muted-foreground">Invite Code:</span>
             <code className="font-mono text-sm font-semibold">{workspace.inviteCode}</code>
@@ -410,14 +413,17 @@ export function OverviewPage() {
                   />
                 </div>
               </div>
+
               <div className="space-y-1.5">
                 <Label>Назва</Label>
                 <Input value={name} onChange={(e) => setName(e.target.value)} />
               </div>
+
               <div className="space-y-1.5">
                 <Label>Слоган</Label>
                 <Input value={tagline} onChange={(e) => setTagline(e.target.value)} />
               </div>
+
               <div className="space-y-1.5">
                 <Label>Стадія</Label>
                 <Select value={stage} onValueChange={(v) => setStage(v as WorkspaceStage)}>
@@ -433,6 +439,7 @@ export function OverviewPage() {
                   </SelectContent>
                 </Select>
               </div>
+
               <Button onClick={() => updateMutation.mutate()} disabled={updateMutation.isPending}>
                 Зберегти зміни
               </Button>
@@ -462,7 +469,7 @@ export function OverviewPage() {
                   Поділитися проєктом з інвесторами
                 </DialogTitle>
                 <DialogDescription>
-                  Публічне read-only посилання відкриває Lean Canvas та дорожню карту проєкту без реєстрації (без email учасників, внутрішніх задач і коментарів).
+                  Публічне read-only посилання відкриває Lean Canvas та дорожню карту проєкту без реєстрації (без email учасників і внутрішніх задач).
                 </DialogDescription>
               </DialogHeader>
 

@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   DndContext,
@@ -34,6 +34,7 @@ import {
   toDateInputValue,
   toUtcIsoFromDateInput,
 } from "@/lib/date";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import type {
   MilestoneDto,
   TaskCommentDto,
@@ -97,7 +98,7 @@ function SortableTaskCard({ task, canEdit, onOpen }: SortableTaskCardProps) {
       ref={setNodeRef}
       style={style}
       onClick={() => onOpen(task)}
-      className={`group min-w-0 cursor-pointer rounded-lg border bg-card p-3 shadow-xs transition-colors hover:border-primary/50 ${
+      className={`group min-w-0 cursor-pointer rounded-lg border bg-card p-3 shadow-xs transition-colors hover:border-primary/40 ${
         isDragging ? "opacity-40" : ""
       }`}
     >
@@ -202,14 +203,15 @@ function KanbanColumn({ status, label, tasks, canEdit, onOpenTask }: KanbanColum
 
 export function TasksPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
+  const isOnline = useOnlineStatus();
 
   const [viewMode, setViewMode] = useState<"board" | "list">("board");
   const [search, setSearch] = useState("");
   const [filterAssignee, setFilterAssignee] = useState("all");
   const [filterPriority, setFilterPriority] = useState("all");
   const [filterMilestone, setFilterMilestone] = useState("all");
-
   const [activeDragTask, setActiveDragTask] = useState<TaskDto | null>(null);
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -271,7 +273,42 @@ export function TasksPage() {
     },
   });
 
-  const canEdit = workspace?.currentUserRole === "Founder" || workspace?.currentUserRole === "Member";
+  const canEdit =
+    isOnline &&
+    (workspace?.currentUserRole === "Founder" || workspace?.currentUserRole === "Member");
+
+  const openTaskDetails = (task: TaskDto) => {
+    setSelectedTask(task);
+    setEditTitle(task.title);
+    setEditDesc(task.descriptionMarkdown);
+    setEditStatus(task.status);
+    setEditPriority(task.priority);
+    setEditMilestoneId(task.milestoneId ?? "none");
+    setEditAssigneeId(task.assigneeId ?? "none");
+    setEditDueDate(toDateInputValue(task.dueDateUtc));
+    setEditTags(task.tags.join(", "));
+    setCommentText("");
+  };
+
+  useEffect(() => {
+    if (searchParams.get("create") === "1" && canEdit) {
+      setCreateOpen(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete("create");
+      setSearchParams(next, { replace: true });
+    }
+
+    const targetTaskId = searchParams.get("taskId");
+    if (targetTaskId && tasks.length > 0) {
+      const found = tasks.find((t) => t.id === targetTaskId);
+      if (found) {
+        openTaskDetails(found);
+        const next = new URLSearchParams(searchParams);
+        next.delete("taskId");
+        setSearchParams(next, { replace: true });
+      }
+    }
+  }, [searchParams, setSearchParams, canEdit, tasks]);
 
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
@@ -400,9 +437,9 @@ export function TasksPage() {
       queryClient.invalidateQueries({ queryKey: ["milestones", workspaceId] });
       queryClient.invalidateQueries({ queryKey: ["overview", workspaceId] });
       if (selectedTask?.id === updated.id) {
+        toast.success("Задачу оновлено");
         setSelectedTask(updated);
       }
-      toast.success("Задачу оновлено");
     },
     onError: (err: any) => {
       toast.error(err.response?.data?.detail ?? "Не вдалося оновити задачу");
@@ -441,19 +478,6 @@ export function TasksPage() {
       toast.error(err.response?.data?.detail ?? "Не вдалося додати коментар");
     },
   });
-
-  const openTaskDetails = (task: TaskDto) => {
-    setSelectedTask(task);
-    setEditTitle(task.title);
-    setEditDesc(task.descriptionMarkdown);
-    setEditStatus(task.status);
-    setEditPriority(task.priority);
-    setEditMilestoneId(task.milestoneId ?? "none");
-    setEditAssigneeId(task.assigneeId ?? "none");
-    setEditDueDate(toDateInputValue(task.dueDateUtc));
-    setEditTags(task.tags.join(", "));
-    setCommentText("");
-  };
 
   const handleSaveTaskDetails = () => {
     if (!selectedTask) return;
@@ -512,7 +536,6 @@ export function TasksPage() {
       .sort((a, b) => a.position - b.position);
 
     let newPosition = 1000;
-
     if (columnTasks.length === 0) {
       newPosition = 1000;
     } else if (overType === "Column") {
@@ -666,7 +689,6 @@ export function TasksPage() {
               />
             ))}
           </div>
-
           <DragOverlay>
             {activeDragTask ? (
               <div className="w-[240px] rounded-lg border bg-card p-3 shadow-lg">
@@ -786,7 +808,6 @@ export function TasksPage() {
                 onChange={(e) => setNewTitle(e.target.value)}
               />
             </div>
-
             <div className="space-y-1">
               <Label>Опис (Markdown)</Label>
               <Textarea
@@ -796,7 +817,6 @@ export function TasksPage() {
                 onChange={(e) => setNewDesc(e.target.value)}
               />
             </div>
-
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1 min-w-0">
                 <Label>Статус</Label>
@@ -813,7 +833,6 @@ export function TasksPage() {
                   </SelectContent>
                 </Select>
               </div>
-
               <div className="space-y-1 min-w-0">
                 <Label>Пріоритет</Label>
                 <Select value={newPriority} onValueChange={(v) => setNewPriority(v as TaskPriority)}>
@@ -829,7 +848,6 @@ export function TasksPage() {
                 </Select>
               </div>
             </div>
-
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1 min-w-0">
                 <Label>Milestone</Label>
@@ -851,7 +869,6 @@ export function TasksPage() {
                   </SelectContent>
                 </Select>
               </div>
-
               <div className="space-y-1 min-w-0">
                 <Label>Виконавець</Label>
                 <Select value={newAssigneeId} onValueChange={(v) => setNewAssigneeId(v ?? "none")}>
@@ -873,13 +890,11 @@ export function TasksPage() {
                 </Select>
               </div>
             </div>
-
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label>Дедлайн</Label>
                 <Input type="date" value={newDueDate} onChange={(e) => setNewDueDate(e.target.value)} />
               </div>
-
               <div className="space-y-1">
                 <Label>Теги (через кому)</Label>
                 <Input
@@ -894,7 +909,10 @@ export function TasksPage() {
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
               Скасувати
             </Button>
-            <Button onClick={() => createMutation.mutate()} disabled={!newTitle.trim() || createMutation.isPending}>
+            <Button
+              onClick={() => createMutation.mutate()}
+              disabled={!canEdit || !newTitle.trim() || createMutation.isPending}
+            >
               Створити
             </Button>
           </DialogFooter>
@@ -1032,7 +1050,6 @@ export function TasksPage() {
                     onChange={(e) => setEditDueDate(e.target.value)}
                   />
                 </div>
-
                 <div className="space-y-1">
                   <Label>Теги</Label>
                   <Input
@@ -1068,7 +1085,6 @@ export function TasksPage() {
 
               <div className="space-y-3">
                 <h4 className="text-sm font-semibold">Коментарі ({comments.length})</h4>
-
                 <div className="max-h-48 space-y-2 overflow-y-auto">
                   {comments.length === 0 ? (
                     <p className="text-xs text-muted-foreground">Поки немає коментарів</p>
@@ -1087,11 +1103,12 @@ export function TasksPage() {
 
                 <div className="flex gap-2">
                   <Input
-                    placeholder="Написати коментар..."
+                    disabled={!isOnline}
+                    placeholder={isOnline ? "Написати коментар..." : "Коментування недоступне офлайн"}
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && commentText.trim()) {
+                      if (e.key === "Enter" && isOnline && commentText.trim()) {
                         addCommentMutation.mutate();
                       }
                     }}
@@ -1099,7 +1116,7 @@ export function TasksPage() {
                   <Button
                     size="icon"
                     onClick={() => addCommentMutation.mutate()}
-                    disabled={!commentText.trim() || addCommentMutation.isPending}
+                    disabled={!isOnline || !commentText.trim() || addCommentMutation.isPending}
                   >
                     <Send className="h-4 w-4" />
                   </Button>

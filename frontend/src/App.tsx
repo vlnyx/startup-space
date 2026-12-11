@@ -18,8 +18,14 @@ import { PublicWorkspacePage } from "@/pages/PublicWorkspacePage";
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
+      staleTime: 60_000,
+      gcTime: 1000 * 60 * 60,
+      networkMode: "offlineFirst",
       refetchOnWindowFocus: false,
-      retry: 1,
+      retry: (failureCount) => (typeof navigator !== "undefined" && !navigator.onLine ? false : failureCount < 1),
+    },
+    mutations: {
+      networkMode: "offlineFirst",
     },
   },
 });
@@ -69,7 +75,6 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/share/:token" element={<PublicWorkspacePage />} />
-
           <Route
             path="/"
             element={
@@ -84,7 +89,6 @@ export default function App() {
             <Route path="w/:workspaceId/canvas" element={<LeanCanvasPage />} />
             <Route path="w/:workspaceId/docs" element={<DocsPage />} />
           </Route>
-
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

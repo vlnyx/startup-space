@@ -173,3 +173,8 @@ export interface PublicWorkspaceDto {
   canvasItems: LeanCanvasItemDto[];
   milestones: PublicMilestoneDto[];
 }
+
+export interface OnlineUserDto {
+  userId: string;
+  fullName: string;
+}

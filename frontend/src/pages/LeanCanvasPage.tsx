@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import type {
   LeanCanvasItemDto,
   LeanCanvasSection,
@@ -88,7 +89,6 @@ function CanvasBlockCard({
   const [adding, setAdding] = useState(false);
   const [newContent, setNewContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState("");
 
@@ -124,7 +124,7 @@ function CanvasBlockCard({
 
   return (
     <div
-      className={`flex flex-col rounded-xl border bg-card p-3.5 shadow-xs transition-colors ${className}`}
+      className={`flex min-w-0 flex-col rounded-xl border bg-card p-3.5 shadow-xs transition-colors ${className}`}
     >
       <div className="mb-2 flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -262,6 +262,7 @@ function CanvasBlockCard({
 export function LeanCanvasPage() {
   const { workspaceId } = useParams<{ workspaceId: string }>();
   const queryClient = useQueryClient();
+  const isOnline = useOnlineStatus();
 
   const { data: workspace } = useQuery({
     queryKey: ["workspace", workspaceId],
@@ -282,7 +283,8 @@ export function LeanCanvasPage() {
   });
 
   const canEdit =
-    workspace?.currentUserRole === "Founder" || workspace?.currentUserRole === "Member";
+    isOnline &&
+    (workspace?.currentUserRole === "Founder" || workspace?.currentUserRole === "Member");
 
   const itemsBySection = useMemo(() => {
     const grouped: Record<LeanCanvasSection, LeanCanvasItemDto[]> = {
@@ -425,6 +427,7 @@ export function LeanCanvasPage() {
             onUpdate={(itemId, content) => updateMutation.mutateAsync({ itemId, content })}
             onDelete={(itemId) => deleteMutation.mutate(itemId)}
           />
+
           <div className="grid grid-cols-1 gap-3 md:col-span-5 md:grid-cols-2">
             <CanvasBlockCard
               section="CostStructure"

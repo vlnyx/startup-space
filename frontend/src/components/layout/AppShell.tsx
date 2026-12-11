@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -16,13 +16,16 @@ import {
   Search,
   Sun,
   UserPlus,
+  WifiOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/stores/authStore";
 import { useWorkspaceStore } from "@/stores/workspaceStore";
 import { useTheme } from "@/hooks/useTheme";
-import type { TaskDto, WorkspaceDto, WorkspaceStage } from "@/types/models";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { useWorkspaceRealtime } from "@/hooks/useWorkspaceRealtime";
+import type { WorkspaceDto, WorkspaceStage } from "@/types/models";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,6 +55,7 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { CommandMenu } from "@/components/layout/CommandMenu";
 
 const NAV_ITEMS = [
   { label: "Overview", slug: "overview", icon: LayoutDashboard },
@@ -69,10 +73,10 @@ export function AppShell() {
   const { user, logout } = useAuthStore();
   const { activeWorkspaceId, setActiveWorkspaceId } = useWorkspaceStore();
   const { theme, toggleTheme } = useTheme();
+  const isOnline = useOnlineStatus();
 
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
+  const [commandOpen, setCommandOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
 
@@ -92,14 +96,7 @@ export function AppShell() {
   const currentWorkspace =
     workspaces.find((w) => w.id === (workspaceId ?? activeWorkspaceId)) ?? workspaces[0];
 
-  const { data: workspaceTasks = [] } = useQuery({
-    queryKey: ["tasks", currentWorkspace?.id],
-    enabled: Boolean(currentWorkspace?.id && searchOpen),
-    queryFn: async () => {
-      const { data } = await api.get<TaskDto[]>(`/workspaces/${currentWorkspace!.id}/tasks`);
-      return data;
-    },
-  });
+  const { onlineUsers } = useWorkspaceRealtime(currentWorkspace?.id);
 
   useEffect(() => {
     if (currentWorkspace && currentWorkspace.id !== activeWorkspaceId) {
@@ -109,48 +106,6 @@ export function AppShell() {
       navigate(`/w/${workspaces[0].id}/overview`, { replace: true });
     }
   }, [currentWorkspace, activeWorkspaceId, setActiveWorkspaceId, isLoading, workspaces, workspaceId, navigate]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setSearchOpen((open) => !open);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  const filteredNavItems = useMemo(() => {
-    if (!currentWorkspace) return [];
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return NAV_ITEMS;
-    return NAV_ITEMS.filter((item) => item.label.toLowerCase().includes(q));
-  }, [currentWorkspace, searchQuery]);
-
-  const filteredTasks = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q || !currentWorkspace) return [];
-    return workspaceTasks
-      .filter(
-        (t) =>
-          t.title.toLowerCase().includes(q) ||
-          t.tags.some((tag) => tag.toLowerCase().includes(q)) ||
-          (t.milestoneTitle && t.milestoneTitle.toLowerCase().includes(q))
-      )
-      .slice(0, 5);
-  }, [workspaceTasks, searchQuery, currentWorkspace]);
-
-  const filteredWorkspaces = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return workspaces;
-    return workspaces.filter(
-      (w) =>
-        w.name.toLowerCase().includes(q) ||
-        w.tagline.toLowerCase().includes(q) ||
-        w.stage.toLowerCase().includes(q)
-    );
-  }, [workspaces, searchQuery]);
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -203,30 +158,11 @@ export function AppShell() {
     }
   };
 
-  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Enter") return;
-    if (filteredNavItems.length > 0 && currentWorkspace) {
-      navigate(`/w/${currentWorkspace.id}/${filteredNavItems[0].slug}`);
-      setSearchOpen(false);
-      setSearchQuery("");
-    } else if (filteredTasks.length > 0 && currentWorkspace) {
-      navigate(`/w/${currentWorkspace.id}/tasks`);
-      setSearchOpen(false);
-      setSearchQuery("");
-    } else if (filteredWorkspaces.length > 0) {
-      const target = filteredWorkspaces[0];
-      setActiveWorkspaceId(target.id);
-      navigate(`/w/${target.id}/overview`);
-      setSearchOpen(false);
-      setSearchQuery("");
-    }
-  };
-
   const SidebarContent = () => (
     <div className="flex h-full w-[240px] flex-col bg-sidebar text-sidebar-foreground">
       <div className="p-3">
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-md border border-input bg-background px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent/50">
+          <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-md border border-input bg-background px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent">
             <div className="flex items-center gap-2.5 min-w-0">
               <Avatar className="h-7 w-7 rounded-md shrink-0">
                 {currentWorkspace?.avatarPath && (
@@ -268,11 +204,11 @@ export function AppShell() {
               </DropdownMenuItem>
             ))}
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => setCreateOpen(true)}>
+            <DropdownMenuItem disabled={!isOnline} onClick={() => setCreateOpen(true)}>
               <Plus className="mr-2 h-4 w-4" />
               Створити стартап
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setJoinOpen(true)}>
+            <DropdownMenuItem disabled={!isOnline} onClick={() => setJoinOpen(true)}>
               <UserPlus className="mr-2 h-4 w-4" />
               Увійти за інвайт-кодом
             </DropdownMenuItem>
@@ -284,17 +220,14 @@ export function AppShell() {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => {
-            setSearchQuery("");
-            setSearchOpen(true);
-          }}
+          onClick={() => setCommandOpen(true)}
           className="w-full justify-between text-muted-foreground font-normal h-8"
         >
           <span className="flex items-center gap-2 text-xs">
             <Search className="h-3.5 w-3.5" />
             Пошук...
           </span>
-          <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+          <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium">
             Ctrl K
           </kbd>
         </Button>
@@ -371,23 +304,60 @@ export function AppShell() {
       </Sheet>
 
       <div className="print-reset flex flex-1 flex-col min-w-0 overflow-hidden">
-        <header className="no-print flex h-12 shrink-0 items-center justify-between border-b px-4 md:hidden">
-          <Button variant="ghost" size="icon" onClick={() => setMobileOpen(true)}>
-            <Menu className="h-5 w-5" />
-          </Button>
-          <span className="text-sm font-semibold truncate">
-            {currentWorkspace?.name ?? "StartupSpace"}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              setSearchQuery("");
-              setSearchOpen(true);
-            }}
-          >
-            <Search className="h-4 w-4" />
-          </Button>
+        {!isOnline && (
+          <div className="no-print flex items-center justify-center gap-2 border-b border-amber-500/30 bg-amber-500/15 px-4 py-1.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+            <WifiOff className="h-3.5 w-3.5 shrink-0" />
+            <span>Немає з'єднання — режим перегляду (дані з кешу)</span>
+          </div>
+        )}
+
+        <header className="no-print flex h-12 shrink-0 items-center justify-between border-b px-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMobileOpen(true)}>
+              <Menu className="h-5 w-5" />
+            </Button>
+            <span className="truncate text-sm font-semibold md:text-muted-foreground md:font-normal">
+              {currentWorkspace?.name ?? "StartupSpace"}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            {onlineUsers.length > 0 && isOnline && (
+              <div className="flex items-center gap-2">
+                <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  Онлайн ({onlineUsers.length}):
+                </span>
+                <div className="flex -space-x-1.5">
+                  {onlineUsers.map((u) => (
+                    <Avatar
+                      key={u.userId}
+                      title={u.fullName}
+                      className="h-6 w-6 border-2 border-background"
+                    >
+                      <AvatarFallback className="bg-emerald-500/15 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        {u.fullName
+                          .split(" ")
+                          .map((p) => p[0])
+                          .join("")
+                          .slice(0, 2)
+                          .toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden"
+              onClick={() => setCommandOpen(true)}
+            >
+              <Search className="h-4 w-4" />
+            </Button>
+          </div>
         </header>
 
         <main className="print-reset flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6">
@@ -401,10 +371,10 @@ export function AppShell() {
                 Створіть робочий простір для свого стартапу або приєднайтеся до команди за інвайт-кодом.
               </p>
               <div className="flex justify-center gap-2">
-                <Button onClick={() => setCreateOpen(true)}>
+                <Button disabled={!isOnline} onClick={() => setCreateOpen(true)}>
                   <Plus className="mr-2 h-4 w-4" /> Створити стартап
                 </Button>
-                <Button variant="outline" onClick={() => setJoinOpen(true)}>
+                <Button variant="outline" disabled={!isOnline} onClick={() => setJoinOpen(true)}>
                   <UserPlus className="mr-2 h-4 w-4" /> Інвайт-код
                 </Button>
               </div>
@@ -417,107 +387,16 @@ export function AppShell() {
         </main>
       </div>
 
-      <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Швидкий перехід</DialogTitle>
-            <DialogDescription>Пошук за розділами, задачами та стартапами</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <Input
-              autoFocus
-              placeholder="Введіть назву розділу, задачі або стартапу..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={handleSearchKeyDown}
-            />
-            <div className="max-h-64 overflow-y-auto space-y-3">
-              {filteredNavItems.length > 0 && currentWorkspace && (
-                <div className="space-y-1">
-                  <div className="px-2 text-xs font-medium text-muted-foreground">Навігація</div>
-                  {filteredNavItems.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <button
-                        key={item.slug}
-                        type="button"
-                        onClick={() => {
-                          navigate(`/w/${currentWorkspace.id}/${item.slug}`);
-                          setSearchOpen(false);
-                          setSearchQuery("");
-                        }}
-                        className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                      >
-                        <Icon className="h-4 w-4 text-muted-foreground" />
-                        <span>{item.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {filteredTasks.length > 0 && currentWorkspace && (
-                <div className="space-y-1">
-                  <div className="px-2 text-xs font-medium text-muted-foreground">Задачі</div>
-                  {filteredTasks.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => {
-                        navigate(`/w/${currentWorkspace.id}/tasks`);
-                        setSearchOpen(false);
-                        setSearchQuery("");
-                      }}
-                      className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                    >
-                      <span className="flex items-center gap-2 truncate">
-                        <CheckSquare className="h-4 w-4 text-muted-foreground shrink-0" />
-                        <span className="truncate">{t.title}</span>
-                      </span>
-                      <Badge variant="outline" className="text-[10px] shrink-0">
-                        {t.status}
-                      </Badge>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {filteredWorkspaces.length > 0 && (
-                <div className="space-y-1">
-                  <div className="px-2 text-xs font-medium text-muted-foreground">Стартапи</div>
-                  {filteredWorkspaces.map((w) => (
-                    <button
-                      key={w.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveWorkspaceId(w.id);
-                        navigate(`/w/${w.id}/overview`);
-                        setSearchOpen(false);
-                        setSearchQuery("");
-                      }}
-                      className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                    >
-                      <span className="flex items-center gap-2.5 truncate">
-                        <Rocket className="h-4 w-4 text-muted-foreground shrink-0" />
-                        <span className="truncate">{w.name}</span>
-                      </span>
-                      <Badge variant="secondary" className="text-[10px]">
-                        {w.stage}
-                      </Badge>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {filteredNavItems.length === 0 &&
-                filteredTasks.length === 0 &&
-                filteredWorkspaces.length === 0 && (
-                  <p className="py-6 text-center text-sm text-muted-foreground">Нічого не знайдено.</p>
-                )}
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <CommandMenu
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+        currentWorkspace={currentWorkspace}
+        workspaces={workspaces}
+        onSelectWorkspace={setActiveWorkspaceId}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        isOnline={isOnline}
+      />
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent>
@@ -560,7 +439,10 @@ export function AppShell() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>Скасувати</Button>
-            <Button onClick={() => createMutation.mutate()} disabled={!newName.trim() || createMutation.isPending}>
+            <Button
+              onClick={() => createMutation.mutate()}
+              disabled={!isOnline || !newName.trim() || createMutation.isPending}
+            >
               Створити
             </Button>
           </DialogFooter>
@@ -583,7 +465,10 @@ export function AppShell() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setJoinOpen(false)}>Скасувати</Button>
-            <Button onClick={() => joinMutation.mutate()} disabled={!inviteCode.trim() || joinMutation.isPending}>
+            <Button
+              onClick={() => joinMutation.mutate()}
+              disabled={!isOnline || !inviteCode.trim() || joinMutation.isPending}
+            >
               Приєднатися
             </Button>
           </DialogFooter>

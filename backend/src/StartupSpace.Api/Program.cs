@@ -84,6 +84,7 @@ using (var scope = app.Services.CreateScope())
     {
         await db.Database.MigrateAsync();
     }
+    await DbSeeder.SeedAsync(db);
 }
 
 app.UseExceptionHandler();

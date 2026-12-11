@@ -2,6 +2,8 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.SignalR;
+using StartupSpace.Api.Hubs;
 using StartupSpace.Application.Common.Exceptions;
 using StartupSpace.Application.Workspaces;
 
@@ -12,7 +14,8 @@ namespace StartupSpace.Api.Controllers;
 [Route("api/workspaces")]
 public sealed class WorkspacesController(
     IWorkspaceService workspaceService,
-    IWebHostEnvironment env) : ControllerBase
+    IWebHostEnvironment env,
+    IHubContext<WorkspaceHub> hubContext) : ControllerBase
 {
     private static readonly HashSet<string> AllowedAvatarExtensions =
         new(StringComparer.OrdinalIgnoreCase) { ".png", ".jpg", ".jpeg", ".webp", ".svg" };
@@ -54,6 +57,7 @@ public sealed class WorkspacesController(
         CancellationToken cancellationToken)
     {
         var updated = await workspaceService.UpdateWorkspaceAsync(id, GetCurrentUserId(), request, cancellationToken);
+        await NotifyWorkspaceChangedAsync(id, cancellationToken);
         return Ok(updated);
     }
 
@@ -68,6 +72,7 @@ public sealed class WorkspacesController(
     public async Task<ActionResult<WorkspaceDto>> Join(string inviteCode, CancellationToken cancellationToken)
     {
         var workspace = await workspaceService.JoinByInviteCodeAsync(GetCurrentUserId(), inviteCode, cancellationToken);
+        await NotifyWorkspaceChangedAsync(workspace.Id, cancellationToken);
         return Ok(workspace);
     }
 
@@ -78,6 +83,7 @@ public sealed class WorkspacesController(
         CancellationToken cancellationToken)
     {
         var result = await workspaceService.UpdateShareSettingsAsync(id, GetCurrentUserId(), request, cancellationToken);
+        await NotifyWorkspaceChangedAsync(id, cancellationToken);
         return Ok(result);
     }
 
@@ -112,8 +118,14 @@ public sealed class WorkspacesController(
 
         var relativePath = $"/uploads/avatars/{safeFileName}";
         var updated = await workspaceService.UpdateAvatarAsync(id, GetCurrentUserId(), relativePath, cancellationToken);
+        await NotifyWorkspaceChangedAsync(id, cancellationToken);
         return Ok(updated);
     }
+
+    private Task NotifyWorkspaceChangedAsync(Guid workspaceId, CancellationToken cancellationToken) =>
+        hubContext.Clients
+            .Group($"workspace-{workspaceId}")
+            .SendAsync("WorkspaceChanged", new { entity = "workspace" }, cancellationToken);
 
     private Guid GetCurrentUserId()
     {
