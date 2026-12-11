@@ -11,6 +11,9 @@ import { RegisterPage } from "@/pages/RegisterPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { TasksPage } from "@/pages/TasksPage";
 import { RoadmapPage } from "@/pages/RoadmapPage";
+import { LeanCanvasPage } from "@/pages/LeanCanvasPage";
+import { DocsPage } from "@/pages/DocsPage";
+import { PublicWorkspacePage } from "@/pages/PublicWorkspacePage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,7 +30,11 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { accessToken, isInitialized } = useAuthStore();
 
   if (!isInitialized) {
-    return <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Завантаження...</div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
+        Завантаження...
+      </div>
+    );
   }
 
   if (!accessToken) {
@@ -35,15 +42,6 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
 
   return <>{children}</>;
-}
-
-function StagePlaceholder({ title }: { title: string }) {
-  return (
-    <div className="rounded-xl border bg-card p-6">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Модуль буде підключено на наступному етапі розробки.</p>
-    </div>
-  );
 }
 
 export default function App() {
@@ -70,6 +68,8 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/share/:token" element={<PublicWorkspacePage />} />
+
           <Route
             path="/"
             element={
@@ -81,9 +81,10 @@ export default function App() {
             <Route path="w/:workspaceId/overview" element={<OverviewPage />} />
             <Route path="w/:workspaceId/tasks" element={<TasksPage />} />
             <Route path="w/:workspaceId/roadmap" element={<RoadmapPage />} />
-            <Route path="w/:workspaceId/canvas" element={<StagePlaceholder title="Lean Canvas" />} />
-            <Route path="w/:workspaceId/docs" element={<StagePlaceholder title="Docs" />} />
+            <Route path="w/:workspaceId/canvas" element={<LeanCanvasPage />} />
+            <Route path="w/:workspaceId/docs" element={<DocsPage />} />
           </Route>
+
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

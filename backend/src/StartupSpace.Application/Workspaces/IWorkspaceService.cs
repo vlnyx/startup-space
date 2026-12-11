@@ -10,4 +10,6 @@ public interface IWorkspaceService
     Task DeleteWorkspaceAsync(Guid workspaceId, Guid userId, CancellationToken cancellationToken = default);
     Task<WorkspaceDto> JoinByInviteCodeAsync(Guid userId, string inviteCode, CancellationToken cancellationToken = default);
     Task<WorkspaceDto> UpdateAvatarAsync(Guid workspaceId, Guid userId, string relativeAvatarPath, CancellationToken cancellationToken = default);
+    Task<ShareSettingsDto> UpdateShareSettingsAsync(Guid workspaceId, Guid userId, UpdateShareSettingsRequest request, CancellationToken cancellationToken = default);
+    Task<PublicWorkspaceDto> GetPublicWorkspaceAsync(string token, CancellationToken cancellationToken = default);
 }

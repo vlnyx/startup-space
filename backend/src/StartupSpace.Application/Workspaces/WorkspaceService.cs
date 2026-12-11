@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
+using StartupSpace.Application.Canvas;
 using StartupSpace.Application.Common.Exceptions;
 using StartupSpace.Application.Common.Interfaces;
 using StartupSpace.Application.Milestones;
@@ -213,6 +214,7 @@ public sealed class WorkspaceService(
 
         workspace.Members.Add(founderMembership);
         db.Workspaces.Add(workspace);
+
         await db.SaveChangesAsync(cancellationToken);
 
         return MapWorkspace(workspace, WorkspaceRole.Founder);
@@ -325,6 +327,110 @@ public sealed class WorkspaceService(
         await db.SaveChangesAsync(cancellationToken);
 
         return MapWorkspace(workspace, member.Role);
+    }
+
+    public async Task<ShareSettingsDto> UpdateShareSettingsAsync(
+        Guid workspaceId,
+        Guid userId,
+        UpdateShareSettingsRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        await accessService.EnsureMemberAsync(
+            workspaceId, userId, WorkspaceRole.Founder, cancellationToken);
+
+        var workspace = await db.Workspaces
+            .FirstAsync(w => w.Id == workspaceId, cancellationToken);
+
+        workspace.IsPublicEnabled = request.IsPublicEnabled;
+
+        if (request.RegenerateToken)
+        {
+            workspace.PublicShareToken = Guid.NewGuid();
+        }
+
+        db.ActivityLogs.Add(new ActivityLog
+        {
+            WorkspaceId = workspaceId,
+            UserId = userId,
+            ActionType = "UpdatedShareLink",
+            EntityTitle = workspace.IsPublicEnabled ? "Public investor link enabled" : "Public investor link disabled",
+            CreatedAtUtc = DateTime.UtcNow
+        });
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new ShareSettingsDto(
+            workspace.IsPublicEnabled,
+            workspace.PublicShareToken,
+            $"/share/{workspace.PublicShareToken}");
+    }
+
+    public async Task<PublicWorkspaceDto> GetPublicWorkspaceAsync(
+        string token,
+        CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParse(token, out var parsedToken))
+        {
+            throw new NotFoundException("Public workspace link is invalid or disabled.");
+        }
+
+        var workspace = await db.Workspaces
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                w => w.PublicShareToken == parsedToken && w.IsPublicEnabled,
+                cancellationToken)
+            ?? throw new NotFoundException("Public workspace link is invalid or disabled.");
+
+        var canvasItems = await db.LeanCanvasItems
+            .AsNoTracking()
+            .Where(i => i.WorkspaceId == workspace.Id)
+            .OrderBy(i => i.Section)
+            .ThenBy(i => i.Order)
+            .ThenBy(i => i.UpdatedAtUtc)
+            .Select(i => new LeanCanvasItemDto(
+                i.Id,
+                i.WorkspaceId,
+                i.Section,
+                i.Content,
+                i.Order,
+                i.UpdatedAtUtc))
+            .ToListAsync(cancellationToken);
+
+        var milestonesRaw = await db.Milestones
+            .AsNoTracking()
+            .Where(m => m.WorkspaceId == workspace.Id)
+            .OrderBy(m => m.DueDateUtc)
+            .Select(m => new
+            {
+                m.Id,
+                m.Title,
+                m.Description,
+                m.DueDateUtc,
+                m.Status,
+                TotalTasks = m.Tasks.Count,
+                DoneTasks = m.Tasks.Count(t => t.Status == WorkTaskStatus.Done)
+            })
+            .ToListAsync(cancellationToken);
+
+        var milestones = milestonesRaw
+            .Select(m => new PublicMilestoneDto(
+                m.Id,
+                m.Title,
+                m.Description,
+                m.DueDateUtc,
+                m.Status,
+                m.TotalTasks,
+                m.DoneTasks,
+                MilestoneService.CalculateProgressPercent(m.TotalTasks, m.DoneTasks)))
+            .ToList();
+
+        return new PublicWorkspaceDto(
+            workspace.Name,
+            workspace.Tagline,
+            workspace.Stage,
+            workspace.AvatarPath,
+            canvasItems,
+            milestones);
     }
 
     private async Task<string> GenerateUniqueInviteCodeAsync(CancellationToken cancellationToken)

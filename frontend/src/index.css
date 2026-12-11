@@ -131,3 +131,68 @@ body,
   background-color: rgba(155, 155, 155, 0.25);
   border-radius: 9999px;
 }
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-transition {
+  animation: pageEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media print {
+  :root,
+  .dark {
+    --background: #ffffff !important;
+    --foreground: #000000 !important;
+    --card: #ffffff !important;
+    --card-foreground: #000000 !important;
+    --muted: #f4f4f5 !important;
+    --muted-foreground: #000000 !important;
+    --border: #d4d4d8 !important;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-reset {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .print-reset * {
+    color: #000000 !important;
+    border-color: #d4d4d8 !important;
+  }
+
+  .page-transition {
+    animation: none !important;
+    transform: none !important;
+  }
+}

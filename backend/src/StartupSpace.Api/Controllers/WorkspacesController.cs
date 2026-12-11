@@ -71,6 +71,16 @@ public sealed class WorkspacesController(
         return Ok(workspace);
     }
 
+    [HttpPost("{id:guid}/share")]
+    public async Task<ActionResult<ShareSettingsDto>> UpdateShareSettings(
+        Guid id,
+        [FromBody] UpdateShareSettingsRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await workspaceService.UpdateShareSettingsAsync(id, GetCurrentUserId(), request, cancellationToken);
+        return Ok(result);
+    }
+
     [HttpPost("{id:guid}/avatar")]
     [RequestSizeLimit(5 * 1024 * 1024)]
     public async Task<ActionResult<WorkspaceDto>> UploadAvatar(

@@ -15,6 +15,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
     public DbSet<TaskComment> TaskComments => Set<TaskComment>();
     public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
+    public DbSet<LeanCanvasItem> LeanCanvasItems => Set<LeanCanvasItem>();
+    public DbSet<Document> Documents => Set<Document>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -36,7 +38,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasKey(rt => rt.Id);
             entity.HasIndex(rt => rt.TokenHash).IsUnique();
             entity.Property(rt => rt.TokenHash).HasMaxLength(128).IsRequired();
-
             entity.HasOne(rt => rt.User)
                 .WithMany(u => u.RefreshTokens)
                 .HasForeignKey(rt => rt.UserId)
@@ -53,7 +54,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(w => w.InviteCode).HasMaxLength(32).IsRequired();
             entity.Property(w => w.AvatarPath).HasMaxLength(500);
             entity.Property(w => w.Stage).HasConversion<string>().HasMaxLength(32);
-
             entity.HasOne(w => w.Owner)
                 .WithMany(u => u.OwnedWorkspaces)
                 .HasForeignKey(w => w.OwnerId)
@@ -64,12 +64,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             entity.HasKey(wm => new { wm.WorkspaceId, wm.UserId });
             entity.Property(wm => wm.Role).HasConversion<string>().HasMaxLength(32);
-
             entity.HasOne(wm => wm.Workspace)
                 .WithMany(w => w.Members)
                 .HasForeignKey(wm => wm.WorkspaceId)
                 .OnDelete(DeleteBehavior.Cascade);
-
             entity.HasOne(wm => wm.User)
                 .WithMany(u => u.WorkspaceMemberships)
                 .HasForeignKey(wm => wm.UserId)
@@ -83,7 +81,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(m => m.Title).HasMaxLength(160).IsRequired();
             entity.Property(m => m.Description).HasMaxLength(2000);
             entity.Property(m => m.Status).HasConversion<string>().HasMaxLength(32);
-
             entity.HasOne(m => m.Workspace)
                 .WithMany()
                 .HasForeignKey(m => m.WorkspaceId)
@@ -98,17 +95,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.Property(t => t.DescriptionMarkdown).HasMaxLength(10000);
             entity.Property(t => t.Status).HasConversion<string>().HasMaxLength(32);
             entity.Property(t => t.Priority).HasConversion<string>().HasMaxLength(32);
-
             entity.HasOne(t => t.Workspace)
                 .WithMany()
                 .HasForeignKey(t => t.WorkspaceId)
                 .OnDelete(DeleteBehavior.Cascade);
-
             entity.HasOne(t => t.Milestone)
                 .WithMany(m => m.Tasks)
                 .HasForeignKey(t => t.MilestoneId)
                 .OnDelete(DeleteBehavior.SetNull);
-
             entity.HasOne(t => t.Assignee)
                 .WithMany()
                 .HasForeignKey(t => t.AssigneeId)
@@ -120,12 +114,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasKey(c => c.Id);
             entity.HasIndex(c => new { c.TaskId, c.CreatedAtUtc });
             entity.Property(c => c.Content).HasMaxLength(4000).IsRequired();
-
             entity.HasOne(c => c.Task)
                 .WithMany(t => t.Comments)
                 .HasForeignKey(c => c.TaskId)
                 .OnDelete(DeleteBehavior.Cascade);
-
             entity.HasOne(c => c.Author)
                 .WithMany()
                 .HasForeignKey(c => c.AuthorId)
@@ -138,16 +130,42 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
             entity.HasIndex(a => new { a.WorkspaceId, a.CreatedAtUtc });
             entity.Property(a => a.ActionType).HasMaxLength(64).IsRequired();
             entity.Property(a => a.EntityTitle).HasMaxLength(250).IsRequired();
-
             entity.HasOne(a => a.Workspace)
                 .WithMany()
                 .HasForeignKey(a => a.WorkspaceId)
                 .OnDelete(DeleteBehavior.Cascade);
-
             entity.HasOne(a => a.User)
                 .WithMany()
                 .HasForeignKey(a => a.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<LeanCanvasItem>(entity =>
+        {
+            entity.HasKey(i => i.Id);
+            entity.HasIndex(i => new { i.WorkspaceId, i.Section, i.Order });
+            entity.Property(i => i.Section).HasConversion<string>().HasMaxLength(40);
+            entity.Property(i => i.Content).HasMaxLength(1000).IsRequired();
+            entity.HasOne(i => i.Workspace)
+                .WithMany()
+                .HasForeignKey(i => i.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Document>(entity =>
+        {
+            entity.HasKey(d => d.Id);
+            entity.HasIndex(d => new { d.WorkspaceId, d.UpdatedAtUtc });
+            entity.Property(d => d.Title).HasMaxLength(200).IsRequired();
+            entity.Property(d => d.ContentMarkdown).HasMaxLength(100000);
+            entity.HasOne(d => d.Workspace)
+                .WithMany()
+                .HasForeignKey(d => d.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(d => d.Author)
+                .WithMany()
+                .HasForeignKey(d => d.AuthorId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

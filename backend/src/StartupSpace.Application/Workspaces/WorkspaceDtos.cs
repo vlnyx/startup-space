@@ -1,3 +1,4 @@
+using StartupSpace.Application.Canvas;
 using StartupSpace.Application.Milestones;
 using StartupSpace.Application.Tasks;
 using StartupSpace.Domain.Enums;
@@ -68,3 +69,30 @@ public sealed record WorkspaceOverviewDto(
     int OverallProgressPercent,
     IReadOnlyList<TaskDto> MyTasks,
     IReadOnlyList<ActivityLogDto> RecentActivities);
+
+public sealed record UpdateShareSettingsRequest(
+    bool IsPublicEnabled,
+    bool RegenerateToken = false);
+
+public sealed record ShareSettingsDto(
+    bool IsPublicEnabled,
+    Guid PublicShareToken,
+    string ShareUrl);
+
+public sealed record PublicMilestoneDto(
+    Guid Id,
+    string Title,
+    string Description,
+    DateTime DueDateUtc,
+    MilestoneStatus Status,
+    int TotalTasks,
+    int DoneTasks,
+    int ProgressPercent);
+
+public sealed record PublicWorkspaceDto(
+    string Name,
+    string Tagline,
+    WorkspaceStage Stage,
+    string? AvatarPath,
+    IReadOnlyList<LeanCanvasItemDto> CanvasItems,
+    IReadOnlyList<PublicMilestoneDto> Milestones);

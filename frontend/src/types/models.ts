@@ -4,6 +4,17 @@ export type MilestoneStatus = "Planned" | "Active" | "Completed";
 export type WorkTaskStatus = "Backlog" | "Todo" | "InProgress" | "Review" | "Done";
 export type TaskPriority = "Low" | "Medium" | "High" | "Urgent";
 
+export type LeanCanvasSection =
+  | "Problem"
+  | "Solution"
+  | "KeyMetrics"
+  | "UniqueValueProposition"
+  | "UnfairAdvantage"
+  | "Channels"
+  | "CustomerSegments"
+  | "CostStructure"
+  | "RevenueStreams";
+
 export interface UserDto {
   id: string;
   email: string;
@@ -116,4 +127,49 @@ export interface WorkspaceOverviewDto {
   overallProgressPercent: number;
   myTasks: TaskDto[];
   recentActivities: ActivityLogDto[];
+}
+
+export interface LeanCanvasItemDto {
+  id: string;
+  workspaceId: string;
+  section: LeanCanvasSection;
+  content: string;
+  order: number;
+  updatedAtUtc: string;
+}
+
+export interface DocumentDto {
+  id: string;
+  workspaceId: string;
+  title: string;
+  contentMarkdown: string;
+  authorId: string;
+  authorName: string;
+  updatedAtUtc: string;
+}
+
+export interface ShareSettingsDto {
+  isPublicEnabled: boolean;
+  publicShareToken: string;
+  shareUrl: string;
+}
+
+export interface PublicMilestoneDto {
+  id: string;
+  title: string;
+  description: string;
+  dueDateUtc: string;
+  status: MilestoneStatus;
+  totalTasks: number;
+  doneTasks: number;
+  progressPercent: number;
+}
+
+export interface PublicWorkspaceDto {
+  name: string;
+  tagline: string;
+  stage: WorkspaceStage;
+  avatarPath: string | null;
+  canvasItems: LeanCanvasItemDto[];
+  milestones: PublicMilestoneDto[];
 }

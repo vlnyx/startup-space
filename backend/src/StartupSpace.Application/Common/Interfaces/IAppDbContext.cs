@@ -13,5 +13,8 @@ public interface IAppDbContext
     DbSet<TaskItem> Tasks { get; }
     DbSet<TaskComment> TaskComments { get; }
     DbSet<ActivityLog> ActivityLogs { get; }
+    DbSet<LeanCanvasItem> LeanCanvasItems { get; }
+    DbSet<Document> Documents { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

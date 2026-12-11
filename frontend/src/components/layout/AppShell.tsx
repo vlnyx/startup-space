@@ -66,7 +66,6 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-
   const { user, logout } = useAuthStore();
   const { activeWorkspaceId, setActiveWorkspaceId } = useWorkspaceStore();
   const { theme, toggleTheme } = useTheme();
@@ -227,7 +226,7 @@ export function AppShell() {
     <div className="flex h-full w-[240px] flex-col bg-sidebar text-sidebar-foreground">
       <div className="p-3">
         <DropdownMenu>
-          <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-md border border-input bg-background px-2.5 py-2 text-left text-sm hover:bg-accent">
+          <DropdownMenuTrigger className="flex w-full items-center justify-between rounded-md border border-input bg-background px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent/50">
             <div className="flex items-center gap-2.5 min-w-0">
               <Avatar className="h-7 w-7 rounded-md shrink-0">
                 {currentWorkspace?.avatarPath && (
@@ -242,7 +241,7 @@ export function AppShell() {
                   {currentWorkspace ? currentWorkspace.name : "Оберіть стартап"}
                 </div>
                 <div className="mt-1 text-[11px] text-muted-foreground">
-                  {currentWorkspace ? `${currentWorkspace.stage} • ${currentWorkspace.currentUserRole}` : "Немає проєктів"}
+                  {currentWorkspace ? `${currentWorkspace.stage} · ${currentWorkspace.currentUserRole}` : "Немає проєктів"}
                 </div>
               </div>
             </div>
@@ -359,20 +358,20 @@ export function AppShell() {
   );
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background text-foreground">
-      <aside className="hidden md:flex md:w-[240px] md:shrink-0 md:border-r">
+    <div className="print-reset flex h-screen overflow-hidden bg-background text-foreground">
+      <aside className="no-print hidden md:flex md:w-[240px] md:shrink-0 md:border-r">
         <SidebarContent />
       </aside>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-[240px] p-0">
+        <SheetContent side="left" className="no-print w-[240px] p-0">
           <SheetTitle className="sr-only">Меню навігації</SheetTitle>
           <SidebarContent />
         </SheetContent>
       </Sheet>
 
-      <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
-        <header className="flex h-12 shrink-0 items-center justify-between border-b px-4 md:hidden">
+      <div className="print-reset flex flex-1 flex-col min-w-0 overflow-hidden">
+        <header className="no-print flex h-12 shrink-0 items-center justify-between border-b px-4 md:hidden">
           <Button variant="ghost" size="icon" onClick={() => setMobileOpen(true)}>
             <Menu className="h-5 w-5" />
           </Button>
@@ -391,7 +390,7 @@ export function AppShell() {
           </Button>
         </header>
 
-        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6">
+        <main className="print-reset flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6">
           {!isLoading && workspaces.length === 0 ? (
             <div className="mx-auto mt-16 max-w-md rounded-xl border bg-card p-6 text-center space-y-4">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -411,7 +410,9 @@ export function AppShell() {
               </div>
             </div>
           ) : (
-            <Outlet />
+            <div key={location.pathname} className="page-transition h-full">
+              <Outlet />
+            </div>
           )}
         </main>
       </div>
