@@ -19,24 +19,27 @@ export default defineConfig({
         display: "standalone",
         icons: [
           { src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" },
-          { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png" }
-        ]
+          { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png" },
+        ],
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg}"],
-        navigateFallbackDenylist: [/^\/api/, /^\/hubs/, /^\/health/]
-      }
-    })
+        navigateFallbackDenylist: [/^\/api/, /^\/hubs/, /^\/health/],
+      },
+    }),
   ],
   resolve: {
-    alias: { "@": path.resolve(__dirname, "./src") }
+    alias: { "@": path.resolve(import.meta.dirname, "./src") },
+  },
+  build: {
+    chunkSizeWarningLimit: 1600,
   },
   server: {
     port: 5173,
     proxy: {
       "/api": { target: "http://localhost:5000", changeOrigin: true },
       "/hubs": { target: "http://localhost:5000", ws: true, changeOrigin: true },
-      "/uploads": { target: "http://localhost:5000", changeOrigin: true }
-    }
-  }
+      "/uploads": { target: "http://localhost:5000", changeOrigin: true },
+    },
+  },
 });

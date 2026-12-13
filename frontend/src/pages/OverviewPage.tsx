@@ -21,8 +21,10 @@ import { api } from "@/lib/api";
 import { formatLocalDate, formatLocalDateTime } from "@/lib/date";
 import { useWorkspaceStore } from "@/stores/workspaceStore";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
+import { TasksStatusChart } from "@/components/overview/TasksStatusChart";
 import type {
   ShareSettingsDto,
+  TaskDto,
   WorkspaceDetailsDto,
   WorkspaceDto,
   WorkspaceOverviewDto,
@@ -81,6 +83,15 @@ export function OverviewPage() {
     enabled: Boolean(workspaceId),
     queryFn: async () => {
       const { data } = await api.get<WorkspaceOverviewDto>(`/workspaces/${workspaceId}/overview`);
+      return data;
+    },
+  });
+
+  const { data: workspaceTasks = [] } = useQuery({
+    queryKey: ["tasks", workspaceId],
+    enabled: Boolean(workspaceId),
+    queryFn: async () => {
+      const { data } = await api.get<TaskDto[]>(`/workspaces/${workspaceId}/tasks`);
       return data;
     },
   });
@@ -167,10 +178,8 @@ export function OverviewPage() {
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !workspaceId || !isOnline) return;
-
     const formData = new FormData();
     formData.append("file", file);
-
     try {
       await api.post(`/workspaces/${workspaceId}/avatar`, formData);
       queryClient.invalidateQueries({ queryKey: ["workspaces"] });
@@ -244,7 +253,9 @@ export function OverviewPage() {
                 <CardTitle className="text-xl">{overview.stage}</CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-xs text-muted-foreground">Учасників у команді: {workspace.members.length}</p>
+                <p className="text-xs text-muted-foreground">
+                  Учасників у команді: {workspace.members.length}
+                </p>
               </CardContent>
             </Card>
 
@@ -297,11 +308,15 @@ export function OverviewPage() {
             </Card>
           </div>
 
+          <TasksStatusChart tasks={workspaceTasks} />
+
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Card>
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-base">Мої активні задачі ({overview.myTasks.length})</CardTitle>
+                  <CardTitle className="text-base">
+                    Мої активні задачі ({overview.myTasks.length})
+                  </CardTitle>
                   <Link
                     to={`/w/${workspaceId}/tasks`}
                     className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
@@ -312,12 +327,17 @@ export function OverviewPage() {
               </CardHeader>
               <CardContent className="space-y-2">
                 {overview.myTasks.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">На вас поки не призначено активних задач</p>
+                  <p className="text-xs text-muted-foreground">
+                    На вас поки не призначено активних задач
+                  </p>
                 ) : (
                   overview.myTasks.map((t) => (
-                    <div key={t.id} className="flex items-center justify-between rounded-md border px-3 py-2 text-xs">
+                    <div
+                      key={t.id}
+                      className="flex items-center justify-between rounded-md border px-3 py-2 text-xs"
+                    >
                       <span className="truncate font-medium">{t.title}</span>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex shrink-0 items-center gap-1.5">
                         <Badge variant="outline" className="text-[10px]">
                           {t.status}
                         </Badge>
@@ -343,7 +363,10 @@ export function OverviewPage() {
                   <p className="text-xs text-muted-foreground">Подій ще немає</p>
                 ) : (
                   overview.recentActivities.map((a) => (
-                    <div key={a.id} className="flex items-start justify-between gap-2 rounded-md border px-3 py-2 text-xs">
+                    <div
+                      key={a.id}
+                      className="flex items-start justify-between gap-2 rounded-md border px-3 py-2 text-xs"
+                    >
                       <div className="min-w-0">
                         <span className="font-medium">{a.userFullName}</span>{" "}
                         <span className="text-muted-foreground">
@@ -377,7 +400,7 @@ export function OverviewPage() {
                 <p className="truncate text-sm font-medium">{m.fullName}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {m.email}
-                  {m.roleTitle ? ` · ${m.roleTitle}` : ""}
+                  {m.roleTitle ? ` • ${m.roleTitle}` : ""}
                 </p>
               </div>
               <Badge variant={m.role === "Founder" ? "default" : "secondary"}>{m.role}</Badge>

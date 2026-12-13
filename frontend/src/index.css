@@ -101,6 +101,7 @@
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
     @apply bg-background text-foreground;
   }
@@ -148,6 +149,11 @@ body,
 }
 
 @media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+
   :root,
   .dark {
     --background: #ffffff !important;

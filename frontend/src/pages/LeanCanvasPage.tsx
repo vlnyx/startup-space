@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Download, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
@@ -138,7 +138,7 @@ function CanvasBlockCard({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-6 w-6 shrink-0"
+            className="no-print h-6 w-6 shrink-0"
             title="Додати тезу"
             onClick={() => {
               setAdding((prev) => !prev);
@@ -191,7 +191,7 @@ function CanvasBlockCard({
               <>
                 <span className="leading-relaxed break-words">{item.content}</span>
                 {canEdit && (
-                  <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                  <div className="no-print flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
                     <button
                       type="button"
                       onClick={() => startEdit(item)}
@@ -216,7 +216,7 @@ function CanvasBlockCard({
         ))}
 
         {adding && canEdit && (
-          <div className="mt-1 flex items-center gap-1">
+          <div className="no-print mt-1 flex items-center gap-1">
             <Input
               autoFocus
               placeholder="Введіть тезу..."
@@ -346,17 +346,78 @@ export function LeanCanvasPage() {
     },
   });
 
+  const handleExportMarkdown = () => {
+    const order: LeanCanvasSection[] = [
+      "Problem",
+      "CustomerSegments",
+      "UniqueValueProposition",
+      "Solution",
+      "Channels",
+      "RevenueStreams",
+      "CostStructure",
+      "KeyMetrics",
+      "UnfairAdvantage",
+    ];
+
+    const lines: string[] = [
+      `# Lean Canvas — ${workspace?.name ?? "StartupSpace"}`,
+      "",
+      workspace?.tagline ? `> ${workspace.tagline}` : "",
+      "",
+    ];
+
+    for (const sec of order) {
+      lines.push(`## ${SECTION_META[sec].title}`);
+      const list = itemsBySection[sec];
+      if (list.length === 0) {
+        lines.push("- _(не заповнено)_");
+      } else {
+        for (const item of list) {
+          lines.push(`- ${item.content}`);
+        }
+      }
+      lines.push("");
+    }
+
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(workspace?.name ?? "lean-canvas").toLowerCase().replace(/\s+/g, "-")}-lean-canvas.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Lean Canvas експортовано у Markdown (.md)");
+  };
+
+  const handlePrintPdf = () => {
+    window.print();
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">Lean Canvas</h1>
-            <Badge variant="secondary">{items.length} тез</Badge>
+            <h1 className="text-2xl font-bold tracking-tight">
+              Lean Canvas{workspace ? ` — ${workspace.name}` : ""}
+            </h1>
+            <Badge variant="secondary" className="no-print">
+              {items.length} тез
+            </Badge>
           </div>
           <p className="text-sm text-muted-foreground">
             Односторінкова бізнес-модель стартапу: ключові гіпотези, цінність та монетизація
           </p>
+        </div>
+        <div className="no-print flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleExportMarkdown}>
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Експорт .md
+          </Button>
+          <Button variant="outline" size="sm" onClick={handlePrintPdf}>
+            <Printer className="mr-1.5 h-3.5 w-3.5" />
+            Зберегти як PDF
+          </Button>
         </div>
       </div>
 
@@ -367,10 +428,10 @@ export function LeanCanvasPage() {
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-5 print:grid-cols-5">
           <CanvasBlockCard
             section="Problem"
-            className="md:row-span-2"
+            className="md:row-span-2 print:row-span-2"
             items={itemsBySection.Problem}
             canEdit={canEdit}
             onCreate={(section, content) => createMutation.mutateAsync({ section, content })}
@@ -387,7 +448,7 @@ export function LeanCanvasPage() {
           />
           <CanvasBlockCard
             section="UniqueValueProposition"
-            className="md:row-span-2"
+            className="md:row-span-2 print:row-span-2"
             items={itemsBySection.UniqueValueProposition}
             canEdit={canEdit}
             onCreate={(section, content) => createMutation.mutateAsync({ section, content })}
@@ -404,7 +465,7 @@ export function LeanCanvasPage() {
           />
           <CanvasBlockCard
             section="CustomerSegments"
-            className="md:row-span-2"
+            className="md:row-span-2 print:row-span-2"
             items={itemsBySection.CustomerSegments}
             canEdit={canEdit}
             onCreate={(section, content) => createMutation.mutateAsync({ section, content })}
@@ -428,7 +489,7 @@ export function LeanCanvasPage() {
             onDelete={(itemId) => deleteMutation.mutate(itemId)}
           />
 
-          <div className="grid grid-cols-1 gap-3 md:col-span-5 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 md:col-span-5 md:grid-cols-2 print:col-span-5 print:grid-cols-2">
             <CanvasBlockCard
               section="CostStructure"
               items={itemsBySection.CostStructure}
